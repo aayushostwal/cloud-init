@@ -117,6 +117,35 @@ class TestInstallChefOmnibus:
         assert expected_kwargs == called_kwargs
 
 
+class TestInstallChefFromGems:
+    @pytest.mark.parametrize(
+        "chef_version,version_args",
+        (
+            pytest.param(None, [], id="no_version"),
+            pytest.param("17.10", ["-v 17.10"], id="pinned_version"),
+        ),
+    )
+    @mock.patch("cloudinit.config.cc_chef.util.sym_link")
+    @mock.patch("cloudinit.config.cc_chef.subp.subp")
+    def test_gem_install_uses_no_document(
+        self, m_subp, _m_sym_link, chef_version, version_args
+    ):
+        """RubyGems 3.0+ rejects --no-ri/--no-rdoc; use --no-document."""
+        distro = mock.Mock()
+        cc_chef.install_chef_from_gems("3.0", chef_version, distro)
+        distro.install_packages.assert_called_once_with(
+            ["ruby3.0", "ruby3.0-dev"]
+        )
+        assert [
+            mock.call(
+                ["/usr/bin/gem", "install", "chef"]
+                + version_args
+                + ["--no-document", "--bindir", "/usr/bin", "-q"],
+                capture=False,
+            )
+        ] == m_subp.call_args_list
+
+
 @pytest.mark.usefixtures("fake_filesystem")
 class TestChef:
 
